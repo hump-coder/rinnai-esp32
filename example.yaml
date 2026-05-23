@@ -1,0 +1,76 @@
+substitutions:
+  device_name: rinnai-heater
+  friendly_name: "Rinnai Water Heater"
+
+esphome:
+  name: ${device_name}
+  friendly_name: ${friendly_name}
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+# Your WiFi credentials
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: "${device_name} Fallback"
+    password: "rinnairinnai"
+
+captive_portal:
+
+logger:
+  level: DEBUG
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+# ── Pull in the Rinnai component from this repo ────────────────────────────────
+external_components:
+  - source: github://hump-coder/rinnai-esp32
+    components: [rinnai]
+
+# ── Rinnai climate entity ──────────────────────────────────────────────────────
+#
+# Hardware wiring (adjust GPIO numbers to your PCB):
+#
+#   RX_RINNAI_PIN  → the bus carrying heater + remote panel signals.
+#                    Connect via a 5V→3.3V level shifter (non-inverting or
+#                    inverting — set rx_invert accordingly).
+#
+#   TX_IN_RINNAI_PIN  → the output of the local (wired) control panel MCU.
+#                       This line goes INTO the heater; we intercept it.
+#                       Use a level shifter if needed; set tx_in_invert if inverting.
+#
+#   TX_OUT_RINNAI_PIN → optional proxy output back to the heater bus.
+#                       When set, the component can inject override packets
+#                       (required for temperature sync and on/off control).
+#                       Use a 3.3V→5V level shifter; set tx_out_invert if inverting.
+#
+climate:
+  - platform: rinnai
+    name: "${friendly_name}"
+
+    # ── GPIO pin numbers ─────────────────────────────────
+    rx_pin: 4          # bus-side RX (heater + remote panels)
+    tx_in_pin: 5       # local panel TX_IN (passively sniffed)
+    tx_out_pin: 18     # proxy output to heater (needed for control)
+
+    # ── Signal polarity ──────────────────────────────────
+    # Set to true if your level-shifter inverts the logic level
+    rx_invert: false
+    tx_in_invert: false
+    tx_out_invert: false
+
+    # ── Temperature sync ──────────────────────────────────
+    # When true, the component simulates UP/DOWN button presses on the local
+    # panel bus to track the HA target temperature automatically.
+    # Requires tx_out_pin to be wired.
+    temperature_sync: true
